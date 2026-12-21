@@ -1,0 +1,14 @@
+#!/bin/sh
+# Launch a separate instance without loading the user's startup file or preferences.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+app=${BLENDER_APP:-"$here/../../build_sweet_pea/release/bin/Blender.app"}
+if [ ! -x "$app/Contents/MacOS/Blender" ]; then
+    printf 'Set BLENDER_APP to a Blender.app bundle. Could not find Blender in %s\n' "$app" >&2
+    exit 1
+fi
+if [ "$#" -ne 0 ]; then
+    echo 'This launcher opens a factory session. Open a project from Blender.' >&2
+    exit 2
+fi
+exec /usr/bin/open -n "$app" --args --factory-startup --disable-autoexec
