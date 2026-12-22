@@ -114,3 +114,80 @@ class RoundTrip(unittest.TestCase):
             with self.assertRaises(ValueError):
                 record.save(remark=remark, decision=None)
         self.assertEqual(record.path.read_bytes(), original)
+
+    def test_cancel_and_refresh_keep_the_other_edit(self):
+        original = feedback.export(self.vault, **self.fields)
+        other = feedback.load(self.vault, original.path.name)
+        saved = other.save(remark="Other edit", decision="Keep it")
+        content = saved.path.read_bytes()
+        with self.assertRaises(feedback.Conflict):
+            original.save(remark="My draft", decision=None)
+        self.assertEqual(original.remark, "Raise the lamp.")
+        self.assertEqual(original.path.read_bytes(), content)
+        self.assertEqual(original.refresh(), saved)
+        self.assertEqual(original.path.read_bytes(), content)
+        saved.path.write_bytes(content.replace(saved.id.encode(), b"replacement"))
+        with self.assertRaises(feedback.Conflict):
+            original.refresh()
+        saved.path.unlink()
+        with self.assertRaises(feedback.Conflict):
+            original.save(remark="Recover", decision=None)
+        self.assertFalse(saved.path.exists())
+
+    def test_exact_object_identity_only(self):
+        record = feedback.export(self.vault, **self.fields)
+        match = ("Paper Harbor", "Pier", "prop-07")
+        others = [("Paper Harbor", "Deck", "prop-07"), ("Other", "Pier", "prop-07"),
+                  ("Paper Harbor", "Pier", "Beacon")]
+        self.assertIsNone(record.resolve_index(others))
+        self.assertEqual(record.resolve_index([*others, match]), 3)
+        self.assertIsNone(record.resolve_index([match, *others, match]))
+        self.assertEqual(record.remark, "Raise the lamp.")
+
+    def test_future_version_stays_readable_without_link_resolution(self):
+        note = self.vault / "future.md"
+        text = "<!-- studio-vault:2 -->\nRemark: Keep\n![View](../x.svg)\n<!-- /studio-vault -->"
+        note.write_text(text)
+        with self.assertRaises(feedback.UnsupportedVersion) as caught:
+            feedback.load(self.vault, note.name)
+        self.assertEqual(caught.exception.text, text)
+        self.assertEqual(note.read_text(), text)
+
+    def test_symlink_escapes_never_write(self):
+        outside = self.root / "private.svg"
+        outside.write_bytes(b"unselected")
+        link = self.vault / "link.svg"
+        link.symlink_to(outside)
+        with self.assertRaises(ValueError):
+            feedback.export(self.vault, **self.fields, images=[link])
+        record = feedback.export(self.vault, **self.fields, images=[EXAMPLE / "side.svg"])
+        original = record.path.read_bytes()
+        image = self.vault / record.images[0]
+        image.unlink()
+        image.symlink_to(outside)
+        with self.assertRaises(ValueError):
+            record.save(remark="Do not write", decision=None)
+        self.assertEqual(record.path.read_bytes(), original)
+        image.unlink()
+        moved = self.vault.rename(self.root / "Moved")
+        self.vault.symlink_to(moved, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            record.save(remark="Wrong root", decision=None)
+        with self.assertRaises(ValueError):
+            record.refresh()
+        self.assertEqual((moved / record.path.name).read_bytes(), original)
+        self.assertEqual(outside.read_bytes(), b"unselected")
+
+    def test_duplicate_display_names_and_redirected_note(self):
+        first = feedback.export(self.vault, **self.fields)
+        second = feedback.export(self.vault, **{**self.fields, "object_ref": "prop-08"})
+        self.assertEqual(first.label, second.label)
+        candidates = [(r.project, r.scene, r.object_ref) for r in (second, first)]
+        self.assertEqual(first.resolve_index(candidates), 1)
+        outside = self.root / "outside.md"
+        original = first.path.read_bytes()
+        first.path.rename(outside)
+        first.path.symlink_to(outside)
+        with self.assertRaises(ValueError):
+            first.save(remark="Redirect", decision=None)
+        self.assertEqual(outside.read_bytes(), original)

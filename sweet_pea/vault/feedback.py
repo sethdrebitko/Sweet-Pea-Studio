@@ -21,8 +21,16 @@ def _line(value):
     return value
 
 
+def _vault_root(vault):
+    if vault.is_symlink() or not vault.is_dir():
+        raise ValueError("Select an existing vault directory directly.")
+    return vault.resolve(strict=True)
+
+
 def _local(root, name):
     # Use a literal, portable subset of Markdown destinations. No URL decoding.
+    if root.resolve(strict=True) != root:
+        raise ValueError("Vault location changed. Select the vault again.")
     path = root
     for part in name.split("/"):
         if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", part) or part.endswith("."):
@@ -31,6 +39,18 @@ def _local(root, name):
         if path.is_symlink():
             raise ValueError(f"Symlink in vault path: {name}")
     return path
+
+
+class UnsupportedVersion(ValueError):
+    """Expose only plain text for records using an unknown format."""
+
+    def __init__(self, text):
+        super().__init__("Unsupported Studio Vault version. Open as read-only text.")
+        self.text = text
+
+
+class Conflict(RuntimeError):
+    """Keep the draft until the artist chooses to refresh or cancel."""
 
 
 @dataclass(frozen=True)
@@ -46,6 +66,21 @@ class Feedback:
     missing: tuple[str, ...]
     path: Path
     _source: bytes
+
+    def resolve_index(self, candidates):
+        """Return the unique project, scene and object identity match, or leave unlinked."""
+        subject = (self.project, self.scene, self.object_ref)
+        matches = [index for index, candidate in enumerate(candidates) if candidate == subject]
+        return matches[0] if len(matches) == 1 else None
+
+    def refresh(self):
+        """Read a fresh snapshot only if the note still describes the same subject."""
+        _local(self.path.parent, self.path.name)
+        current = load(self.path.parent, self.path.name)
+        if (current.id, current.project, current.scene, current.object_ref) != (
+                self.id, self.project, self.scene, self.object_ref):
+            raise Conflict("Feedback identity changed. Open the replacement separately.")
+        return current
 
     def save(self, *, remark: str, decision: str | None):
         """Update only the editable fields. Reload before retrying a stale save."""
@@ -67,12 +102,18 @@ class Feedback:
             lines.insert(index + 1, f"Decision: {_line(decision)}{ending(index)}")
 
         path = _local(self.path.parent, self.path.name)
+        for link in self.images:
+            _local(path.parent, link)
         with TemporaryDirectory(dir=path.parent) as directory:
             staged = Path(directory) / path.name
             staged.write_bytes("".join(lines).encode())
-            shutil.copymode(path, staged)
-            if path.read_bytes() != self._source:
-                raise RuntimeError("Note changed externally. Reload or cancel.")
+            try:
+                shutil.copymode(path, staged)
+                current = path.read_bytes()
+            except FileNotFoundError as exc:
+                raise Conflict("Feedback note was removed. Cancel or open another note.") from exc
+            if current != self._source:
+                raise Conflict("Note changed externally. Reload or cancel.")
             staged.replace(path)
         return load(path.parent, path.name)
 
@@ -80,6 +121,8 @@ class Feedback:
 def _parse(source):
     lines = source.decode().splitlines(keepends=True)
     plain = [line.rstrip("\r\n") for line in lines]
+    if any(line.startswith("<!-- studio-vault:") and line != START for line in plain):
+        raise UnsupportedVersion(source.decode())
     if plain.count(START) != 1 or plain.count(END) != 1:
         raise ValueError("Expected one Studio Vault v1 record")
     positions = {}
@@ -105,7 +148,7 @@ def _parse(source):
 def load(vault: Path, name: str) -> Feedback:
     if "/" in name or not name.endswith(".md"):
         raise ValueError("Expected a root-level Markdown filename")
-    path = _local(vault.resolve(strict=True), name)
+    path = _local(_vault_root(vault), name)
     source = path.read_bytes()
     lines, positions, images = _parse(source)
     values = {key: lines[i].rstrip("\r\n").partition(": ")[2] for key, i in positions.items()}
@@ -117,7 +160,7 @@ def load(vault: Path, name: str) -> Feedback:
 def export(vault: Path, *, project: str, scene: str, object_ref: str, label: str,
            remark: str, decision: str | None = None, images=()) -> Feedback:
     """Copy explicitly selected images in input order, never replacing files."""
-    root = vault.resolve(strict=True)
+    root = _vault_root(vault)
     identifier = str(uuid4())
     values = (identifier, project, scene, object_ref, label, remark)
     lines = [START, *(f"{key}: {_line(value)}" for key, value in zip(FIELDS, values))]
@@ -127,6 +170,8 @@ def export(vault: Path, *, project: str, scene: str, object_ref: str, label: str
     created = []
     try:
         for number, image in enumerate(images, 1):
+            if image.is_symlink() or not image.is_file():
+                raise ValueError("Choose a regular image file directly.")
             name = f"{identifier}-{number}{image.suffix}"
             target = _local(root, name)
             with image.open("rb") as src, target.open("xb") as dst:
