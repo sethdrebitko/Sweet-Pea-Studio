@@ -1,0 +1,9 @@
+{
+    "id": "studio-vault",
+    "name": "Studio Vault",
+    "version": "0.1.0",
+    "minAppVersion": "1.6.0",
+    "description": "Review annotated views and record decisions on a Studio Vault feedback note.",
+    "author": "Sweet Pea Studio",
+    "isDesktopOnly": true
+}
