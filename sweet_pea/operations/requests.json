@@ -1,0 +1,5 @@
+[
+  {"source": "chatgpt", "operation": "select_all_lights"},
+  {"source": "apple_intelligence", "operation": "select_all_lights"},
+  {"source": "manual", "operation": "select_all_lights"}
+]
