@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" width="320" height="240">
+  <title>Beacon front view with proposed lamp position in red</title>
+  <rect width="160" height="120" fill="#dbeeff"/>
+  <path d="M80 110V64" stroke="#234" stroke-width="16"/>
+  <circle cx="80" cy="62" r="11" fill="#fc0" stroke="#234"/>
+  <g stroke="#c22" stroke-width="3" fill="none">
+    <circle cx="80" cy="22" r="14"/>
+    <path d="M106 62V22l-7 9m7-9 7 9"/>
+  </g>
+</svg>
