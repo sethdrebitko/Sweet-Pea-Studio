@@ -72,3 +72,23 @@ A stale save raises `RuntimeError`. Cancel or reload and review the edits.
 The check before replacement assumes sequential editing and provides no
 lock against simultaneous writers. This fixture exercises file interchange
 only. Desktop rendering and object resolution require separate live checks.
+
+## Plugin safety contract
+
+- Keep unsaved input in the editor. On `feedback.Conflict` during save,
+  offer **Refresh** or **Cancel**. Cancel keeps the artist's draft in
+  memory. Refresh calls `record.refresh()` and shows the latest disk
+  version alongside the draft. Neither choice writes. Require explicit
+  review before saving again. A removed note or changed identity needs a
+  separate open. Never recreate it automatically.
+- Call `record.resolve_index(candidates)` with one tuple of stable project,
+  scene and object references per candidate in display order. Only a unique
+  exact match yields an index. Show an unlinked record on `None`. Never
+  resolve by label, even when only one label matches.
+- Render `feedback.UnsupportedVersion.text` as read-only plain text.
+  Do not open links, render embeds or migrate the file. Missing views on a
+  supported note remain listed in `record.missing`.
+- Select the vault directory and source files directly. Symbolic links
+  within the vault are rejected. Use temporary synthetic test vaults.
+  The byte comparison protects against intervening saves. There is no
+  cross-application lock during the final comparison and replacement.
