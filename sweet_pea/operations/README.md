@@ -78,3 +78,33 @@ cancel returns `cancelled`, and stale approval or undo returns `stale`.
 A write error or mismatch triggers a rollback check. `failure` means the edit
 did not start or the original state was verified. For `partial_failure`, stop,
 warn the artist and refresh the scene before further actions.
+
+## Try the optional Blender panel
+
+From the checkout root, set BLENDER to the path of the Blender executable.
+For a single offline session run
+
+```sh
+"$BLENDER" --factory-startup --offline-mode --python sweet_pea/operations/enable_selection.py
+```
+
+In Object Mode open the 3D View sidebar (N), Sweet Pea, Light Selection.
+Preview the eligible lights and objects to clear. Cancel leaves the scene
+alone. Approve applies a fresh preview once. Use Blender Undo to restore
+the prior selection and active object. If the scene changes, preview again.
+Restart normally to disable. The panel uses the manual request in
+[requests.json](requests.json). The other two examples use the same portable
+contract and do not require provider credentials.
+
+## Live regression
+
+Use a disposable window. This test exits its Blender process. It calls the
+registered sidebar operators from a live 3D View context, without mouse
+input. It checks cancellation, approval, replay rejection, a single native
+undo with the fixture intact, a same-name replacement before approval and
+ordinary selection after unregistering. Look for PASS live Blender.
+
+```sh
+out=$(mktemp -d)
+TMPDIR="$out" BLENDER_USER_RESOURCES="$out" "$BLENDER" --factory-startup --no-window-focus --offline-mode --python-exit-code 1 --python sweet_pea/operations/check_blender.py -- --selection-test
+```
