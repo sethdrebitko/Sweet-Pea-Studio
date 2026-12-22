@@ -49,3 +49,32 @@ identities with this evidence, even if a replacement has the same name.
 The snapshot also contains unrelated entries, so comparing the entire tuple
 can flag unrelated changes or reordering. This module only previews. It
 doesn't connect to providers, import Blender, approve or apply changes.
+
+## Local approval and the Blender adapter
+
+Create one local `Selection(request, scene)` from the selection module per
+review. Display its read-only `preview`. If the outcome is `preview`, the artist
+may call `cancel()` or `approve()` once. These local methods are never exposed
+as provider input. Discard the review after cancellation or a failed attempt.
+A fresh preview requires a fresh user decision.
+
+The adapter provides two synchronous operations on the editor thread.
+
+- `snapshot()` returns the immutable snapshot described above. Entries must
+  have distinct stable identities within the active scene and view layer.
+  Order and other layers are ignored for revalidation. A change to any entry
+  within scope, the mode, the active object or the current context invalidates
+  the review.
+- `write(changes, active_id)` applies only the supplied identity-to-boolean
+  selection changes within that scope and sets the active identity (possibly
+  None). Preserve other objects. Keep an active eligible light or activate the
+  first reviewed light. Resolve by identity and reject missing items.
+  Do not interleave user edits between revalidation, write and read-back.
+
+An unchanged result returns `no_op`. A verified change returns `applied`.
+Use `undo()` once to restore the original state (`undone`), or let Blender
+provide a single native undo step. Never perform both. Replays are `rejected`,
+cancel returns `cancelled`, and stale approval or undo returns `stale`.
+A write error or mismatch triggers a rollback check. `failure` means the edit
+did not start or the original state was verified. For `partial_failure`, stop,
+warn the artist and refresh the scene before further actions.
