@@ -42,3 +42,13 @@ The check writes a unique temporary project, clears the session, reopens the fil
 2. Draw a peak at frame 1. Insert a blank keyframe on that layer at 12 and draw a valley. Scrub both poses, save to a new temporary project, close the project and reopen it.
 3. Verify both poses and their timing. Add a stroke and undo once. Only the added stroke should disappear. Switch workspaces and return, then check both poses again.
 4. Record checkout revision, Blender version and build hash, macOS version, input device, expected and observed results and any blocked steps. Report missing template or build separately from data mismatches. A background pass alone leaves acceptance open. iPadOS and visionOS require independent testing.
+
+### Optional automated live check
+
+On a Mac with an active desktop, run this from the checkout using ordinary Python. Set `BLENDER` to an absolute executable path for a different build.
+
+```sh
+python3 sweet_pea/blender/check_live_grease_pencil.py
+```
+
+The launcher opens an offline factory window with isolated preferences, home and temporary storage. Leave that window alone until it exits. Blender simulates mouse presses, movement and release in the viewport to paint the two poses, changes frames through the scene API, saves, clears and reopens the project. It checks the stroke coordinates to four decimal places after reopening, after undoing a third stroke and after switching to 2D Full Canvas and back. Expect a PASS line and exit zero. The temporary project and recovery file are removed when the launcher exits. This exercises Blender's own input handling. Physical mouse, Pencil, touch and timeline dragging need separate verification.
