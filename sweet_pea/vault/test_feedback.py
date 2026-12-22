@@ -70,7 +70,7 @@ class RoundTrip(unittest.TestCase):
         updated = record.save(remark="Leave it.", decision="Keep")
         self.assertEqual((updated.remark, updated.decision), ("Leave it.", "Keep"))
         self.assertIsNone(updated.save(remark=updated.remark, decision=None).decision)
-        self.assertEqual(list(self.vault.iterdir()), [record.path])
+        self.assertEqual(list(self.vault.resolve().iterdir()), [record.path])
 
     def test_sample_missing_view(self):
         shutil.copytree(EXAMPLE, self.vault, dirs_exist_ok=True)
