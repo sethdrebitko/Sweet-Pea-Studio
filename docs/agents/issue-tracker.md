@@ -32,6 +32,12 @@ gh issue close "$n" -R "$repo" --comment "$resolution"
 4. Claim before work with `gh issue edit "$n" -R "$repo" --add-assignee @me`. When agents share an account, the coordinator serializes claims and dispatches each ticket once. Track the agent, branch and worktree for each claim. Recheck ownership before starting.
 5. Use a fresh context per ticket. Worktrees inherit committed files only. Check the common base for agent docs and required probes before dispatch. Return test evidence, remaining risks and any shared edits to the coordinator. Verify acceptance before closing. Release abandoned claims.
 
+## Review and visibility
+
+For assigned implementation tickets, implement, test and open a draft pull request in Sweet Pea Studio against the designated integration branch. Include evidence, limitations and the linked ticket. The integration reviewer escalates consequential product choices. No automatic merging or upstream submissions.
+
+Branches, issues and draft pull requests here are public. Use synthetic examples. Keep personal notes and production assets in separate private repositories. Defer promotional activity until after initial Apple outreach.
+
 ## Wayfinding operations
 
 - Use a parent issue labelled `wayfinder:map`. Label children `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling` or `wayfinder:task`. Create any missing Wayfinder labels when setting up an authorized map.
